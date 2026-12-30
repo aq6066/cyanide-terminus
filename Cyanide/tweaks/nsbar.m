@@ -232,15 +232,29 @@ static void nsbar_update_text_color(uint64_t label)
         if (!r_is_objc_ptr(UIApplication)) return;
         uint64_t app = r_msg2_main(UIApplication, "sharedApplication", 0, 0, 0, 0);
         if (!r_is_objc_ptr(app)) return;
-        uint64_t windows = r_msg2_main(app, "windows", 0, 0, 0, 0);
-        if (!r_is_objc_ptr(windows)) return;
-        uint64_t count = r_msg2_main(windows, "count", 0, 0, 0, 0);
-        if (count > 64) count = 64;
-        for (uint64_t i = 0; i < count && !statusBar; i++) {
-            uint64_t win = r_msg2_main(windows, "objectAtIndex:", i, 0, 0, 0);
-            statusBar = nsbar_find_status_bar(win, 3);
+        // The status bar lives in its own scene; enumerate every scene's
+        // windows, not just UIApplication.windows.
+        uint64_t scenes = r_msg2_main(app, "connectedScenes", 0, 0, 0, 0);
+        uint64_t sceneList = r_is_objc_ptr(scenes)
+            ? r_msg2_main(scenes, "allObjects", 0, 0, 0, 0) : 0;
+        uint64_t sceneCount = r_is_objc_ptr(sceneList)
+            ? r_msg2_main(sceneList, "count", 0, 0, 0, 0) : 0;
+        if (sceneCount > 16) sceneCount = 16;
+        for (uint64_t si = 0; si < sceneCount && !statusBar; si++) {
+            uint64_t scene = r_msg2_main(sceneList, "objectAtIndex:", si, 0, 0, 0);
+            if (!r_is_objc_ptr(scene) || !r_responds_main(scene, "windows")) continue;
+            uint64_t windows = r_msg2_main(scene, "windows", 0, 0, 0, 0);
+            if (!r_is_objc_ptr(windows)) continue;
+            uint64_t count = r_msg2_main(windows, "count", 0, 0, 0, 0);
+            if (count > 64) count = 64;
+            for (uint64_t i = 0; i < count && !statusBar; i++) {
+                uint64_t win = r_msg2_main(windows, "objectAtIndex:", i, 0, 0, 0);
+                statusBar = nsbar_find_status_bar(win, 4);
+            }
         }
-        printf("[NSBAR] statusBar view=%#llx\n", (unsigned long long)statusBar);
+        printf("[NSBAR] scenes=%llu\n", (unsigned long long)sceneCount);
+        static int loggedSearch = 0;
+        if (!loggedSearch++) printf("[NSBAR] statusBar view=%#llx\n", (unsigned long long)statusBar);
         if (!statusBar) return;
     }
     if (!r_responds_main(statusBar, "foregroundColor")) {
