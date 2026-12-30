@@ -192,6 +192,8 @@ static bool nsbar_set_text_fast(uint64_t label, uint64_t textObj)
     return true;
 }
 
+static uint64_t nsbar_overlay_font(void);
+
 static uint64_t nsbar_find_status_bar(uint64_t view, int depth)
 {
     if (!r_is_objc_ptr(view) || depth < 0) return 0;
