@@ -9351,10 +9351,11 @@ static BOOL settings_key_is_statbar(NSString *key)
 
 static BOOL settings_key_is_nsbar(NSString *key)
 {
+    // Offset sliders are intentionally excluded: the NSBar tick loop reads
+    // them from defaults on every layout, so they apply live without a
+    // full settings re-apply run (which pops the progress page).
     return [key isEqualToString:kSettingsNSBarEnabled] ||
-           [key isEqualToString:kSettingsNSBarPosition] ||
-           [key isEqualToString:kSettingsNSBarOffsetX] ||
-           [key isEqualToString:kSettingsNSBarOffsetY];
+           [key isEqualToString:kSettingsNSBarPosition];
 }
 
 static BOOL settings_key_is_nicebarlite(NSString *key)

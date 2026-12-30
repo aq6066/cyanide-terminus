@@ -200,11 +200,13 @@ static void nsbar_update_text_color(uint64_t label)
     // dynamic labelColor. Only re-apply when the style changes.
     static long long lastStyle = -1;
     if (!r_is_objc_ptr(label)) return;
-    uint64_t UIApplication = r_class("UIApplication");
-    if (!r_is_objc_ptr(UIApplication)) return;
-    uint64_t app = r_msg2_main(UIApplication, "sharedApplication", 0, 0, 0, 0);
-    if (!r_is_objc_ptr(app)) return;
-    long long style = (long long)r_msg2_main(app, "statusBarStyle", 0, 0, 0, 0);
+    // UIApplication.statusBarStyle is SpringBoard's own fixed style; the
+    // frontmost app's style lives on SBWindowSceneStatusBarManager.
+    uint64_t mgrClass = r_class("SBWindowSceneStatusBarManager");
+    if (!r_is_objc_ptr(mgrClass)) return;
+    uint64_t mgr = r_msg2_main(mgrClass, "windowSceneStatusBarManagerForEmbeddedDisplay", 0, 0, 0, 0);
+    if (!r_is_objc_ptr(mgr)) return;
+    long long style = (long long)r_msg2_main(mgr, "statusBarStyle", 0, 0, 0, 0);
     if (style == lastStyle) return;
     lastStyle = style;
     printf("[NSBAR] statusBarStyle=%lld\n", style);
