@@ -192,29 +192,58 @@ static bool nsbar_set_text_fast(uint64_t label, uint64_t textObj)
     return true;
 }
 
+static uint64_t nsbar_find_status_bar(uint64_t view, int depth)
+{
+    if (!r_is_objc_ptr(view) || depth < 0) return 0;
+    uint64_t barClass = r_class("_UIStatusBar");
+    if (r_is_objc_ptr(barClass) &&
+        r_msg2_main(view, "isKindOfClass:", barClass, 0, 0, 0)) return view;
+    uint64_t subs = r_msg2_main(view, "subviews", 0, 0, 0, 0);
+    if (!r_is_objc_ptr(subs)) return 0;
+    uint64_t count = r_msg2_main(subs, "count", 0, 0, 0, 0);
+    if (count > 64) count = 64;
+    for (uint64_t i = 0; i < count; i++) {
+        uint64_t sub = r_msg2_main(subs, "objectAtIndex:", i, 0, 0, 0);
+        uint64_t found = nsbar_find_status_bar(sub, depth - 1);
+        if (found) return found;
+    }
+    return 0;
+}
+
 static void nsbar_update_text_color(uint64_t label)
 {
-    // Follow the frontmost app's status bar style: lightContent (1) means
-    // white status bar glyphs on a dark background, darkContent (3) means
-    // black glyphs on a light background. Default (0) falls back to the
-    // dynamic labelColor. Only re-apply when the style changes.
-    static long long lastStyle = -1;
+    // Copy the real status bar's foreground color: it already reflects the
+    // frontmost app's light/dark status bar style. UIApplication and
+    // SBWindowSceneStatusBarManager style values are fixed in SpringBoard.
+    static uint64_t statusBar = 0;
+    static uint64_t lastColor = 0;
     if (!r_is_objc_ptr(label)) return;
-    // UIApplication.statusBarStyle is SpringBoard's own fixed style; the
-    // frontmost app's style lives on SBWindowSceneStatusBarManager.
-    uint64_t mgrClass = r_class("SBWindowSceneStatusBarManager");
-    if (!r_is_objc_ptr(mgrClass)) return;
-    uint64_t mgr = r_msg2_main(mgrClass, "windowSceneStatusBarManagerForEmbeddedDisplay", 0, 0, 0, 0);
-    if (!r_is_objc_ptr(mgr)) return;
-    long long style = (long long)r_msg2_main(mgr, "statusBarStyle", 0, 0, 0, 0);
-    if (style == lastStyle) return;
-    lastStyle = style;
-    printf("[NSBAR] statusBarStyle=%lld\n", style);
-    if (!r_is_objc_ptr(gNSBarUIColorClass)) gNSBarUIColorClass = r_class("UIColor");
-    if (!r_is_objc_ptr(gNSBarUIColorClass)) return;
-    const char *sel = (style == 1) ? "whiteColor" : (style == 3) ? "blackColor" : "labelColor";
-    uint64_t color = r_msg2_main(gNSBarUIColorClass, sel, 0, 0, 0, 0);
-    if (r_is_objc_ptr(color)) r_msg2_main(label, "setTextColor:", color, 0, 0, 0);
+    if (!r_is_objc_ptr(statusBar)) {
+        uint64_t UIApplication = r_class("UIApplication");
+        if (!r_is_objc_ptr(UIApplication)) return;
+        uint64_t app = r_msg2_main(UIApplication, "sharedApplication", 0, 0, 0, 0);
+        if (!r_is_objc_ptr(app)) return;
+        uint64_t windows = r_msg2_main(app, "windows", 0, 0, 0, 0);
+        if (!r_is_objc_ptr(windows)) return;
+        uint64_t count = r_msg2_main(windows, "count", 0, 0, 0, 0);
+        if (count > 64) count = 64;
+        for (uint64_t i = 0; i < count && !statusBar; i++) {
+            uint64_t win = r_msg2_main(windows, "objectAtIndex:", i, 0, 0, 0);
+            statusBar = nsbar_find_status_bar(win, 3);
+        }
+        printf("[NSBAR] statusBar view=%#llx\n", (unsigned long long)statusBar);
+        if (!statusBar) return;
+    }
+    if (!r_responds_main(statusBar, "foregroundColor")) {
+        printf("[NSBAR] statusBar has no foregroundColor\n");
+        statusBar = 0;
+        return;
+    }
+    uint64_t color = r_msg2_main(statusBar, "foregroundColor", 0, 0, 0, 0);
+    if (!r_is_objc_ptr(color) || color == lastColor) return;
+    lastColor = color;
+    printf("[NSBAR] foregroundColor=%#llx\n", (unsigned long long)color);
+    r_msg2_main(label, "setTextColor:", color, 0, 0, 0);
 }
 
 static void nsbar_release_remote_obj(uint64_t obj)
