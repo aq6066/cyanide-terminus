@@ -192,6 +192,29 @@ static bool nsbar_set_text_fast(uint64_t label, uint64_t textObj)
     return true;
 }
 
+static void nsbar_update_text_color(uint64_t label)
+{
+    // Follow the frontmost app's status bar style: lightContent (1) means
+    // white status bar glyphs on a dark background, darkContent (3) means
+    // black glyphs on a light background. Default (0) falls back to the
+    // dynamic labelColor. Only re-apply when the style changes.
+    static long long lastStyle = -1;
+    if (!r_is_objc_ptr(label)) return;
+    uint64_t UIApplication = r_class("UIApplication");
+    if (!r_is_objc_ptr(UIApplication)) return;
+    uint64_t app = r_msg2_main(UIApplication, "sharedApplication", 0, 0, 0, 0);
+    if (!r_is_objc_ptr(app)) return;
+    long long style = (long long)r_msg2_main(app, "statusBarStyle", 0, 0, 0, 0);
+    if (style == lastStyle) return;
+    lastStyle = style;
+    printf("[NSBAR] statusBarStyle=%lld\n", style);
+    if (!r_is_objc_ptr(gNSBarUIColorClass)) gNSBarUIColorClass = r_class("UIColor");
+    if (!r_is_objc_ptr(gNSBarUIColorClass)) return;
+    const char *sel = (style == 1) ? "whiteColor" : (style == 3) ? "blackColor" : "labelColor";
+    uint64_t color = r_msg2_main(gNSBarUIColorClass, sel, 0, 0, 0, 0);
+    if (r_is_objc_ptr(color)) r_msg2_main(label, "setTextColor:", color, 0, 0, 0);
+}
+
 static void nsbar_release_remote_obj(uint64_t obj)
 {
     if (!r_is_objc_ptr(obj)) return;
@@ -303,7 +326,7 @@ static void nsbar_apply_overlay_style(uint64_t label)
     uint64_t layer = r_msg2_main(label, "layer", 0, 0, 0, 0);
     if (r_is_objc_ptr(layer)) {
         double radius = kNSBarWinH / 2.0;
-        double borderWidth = 0.5;
+        double borderWidth = 0.0;
         r_send_double_main(layer, "setCornerRadius:", radius);
         r_msg2_main(layer, "setMasksToBounds:", 1, 0, 0, 0);
         r_send_double_main(layer, "setBorderWidth:", borderWidth);
@@ -445,6 +468,20 @@ static void nsbar_calculate_position(NSBarPosition position,
             break;
     }
     
+    // X/Y fine-tune offsets (Settings sliders); read every layout so
+    // dragging a slider moves the live overlay on the next tick.
+    NSUserDefaults *d = NSUserDefaults.standardUserDefaults;
+    x += [d doubleForKey:@"NSBarOffsetX"];
+    y += [d doubleForKey:@"NSBarOffsetY"];
+    double maxX = screenWidth - width;
+    if (maxX < 0.0) maxX = 0.0;
+    if (x < 0.0) x = 0.0;
+    if (x > maxX) x = maxX;
+    double screenHeight = layout.screenHeight;
+    double maxY = nsbar_valid_screen_length(screenHeight) ? screenHeight - kNSBarWinH : y;
+    if (y < 0.0) y = 0.0;
+    if (y > maxY) y = maxY;
+
     *outX = x;
     *outY = y;
 }
@@ -504,6 +541,7 @@ static bool nsbar_install_overlay(NSString *text, NSBarPosition position)
         if (nsbar_should_log_tick())
             printf("[NSBAR] fast path: current position=%d last position=%d\n", position, gNSBarLastPosition);
         bool ok = nsbar_set_text_fast(gNSBarOverlayLabel, textObj);
+        nsbar_update_text_color(gNSBarOverlayLabel);
         nsbar_release_remote_obj(textObj);
         if (ok) {
             double layoutStart = nsbar_now_seconds();
@@ -698,8 +736,8 @@ static bool nsbar_install_overlay(NSString *text, NSBarPosition position)
 
     if (r_is_objc_ptr(UIColor)) {
         double labelColorStart = nsbar_now_seconds();
-        uint64_t black = r_msg2_main(UIColor, "blackColor", 0, 0, 0, 0);
-        uint64_t white = r_msg2_main(UIColor, "whiteColor", 0, 0, 0, 0);
+        uint64_t black = r_msg2_main(UIColor, "clearColor", 0, 0, 0, 0);
+        uint64_t white = r_msg2_main(UIColor, "labelColor", 0, 0, 0, 0);
         if (r_is_objc_ptr(black)) r_msg2_main(label, "setBackgroundColor:", black, 0, 0, 0);
         if (r_is_objc_ptr(white)) r_msg2_main(label, "setTextColor:", white, 0, 0, 0);
         NSBAR_DEBUG_LOG("[NSBAR][DEBUG][install] label colors black=0x%llx white=0x%llx elapsed=%llums\n",

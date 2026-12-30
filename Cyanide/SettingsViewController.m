@@ -604,6 +604,8 @@ NSString * const kSettingsStatBarRefreshRateSec = @"StatBarRefreshRateSec";
 
 NSString * const kSettingsNSBarEnabled = @"NSBarEnabled";
 NSString * const kSettingsNSBarPosition = @"NSBarPosition";
+NSString * const kSettingsNSBarOffsetX = @"NSBarOffsetX";
+NSString * const kSettingsNSBarOffsetY = @"NSBarOffsetY";
 
 NSString * const kSettingsNiceBarLiteEnabled = @"NiceBarLiteEnabled";
 static NSString * const kSettingsNiceBarLiteCelsius = @"NiceBarLiteCelsius";
@@ -9350,7 +9352,9 @@ static BOOL settings_key_is_statbar(NSString *key)
 static BOOL settings_key_is_nsbar(NSString *key)
 {
     return [key isEqualToString:kSettingsNSBarEnabled] ||
-           [key isEqualToString:kSettingsNSBarPosition];
+           [key isEqualToString:kSettingsNSBarPosition] ||
+           [key isEqualToString:kSettingsNSBarOffsetX] ||
+           [key isEqualToString:kSettingsNSBarOffsetY];
 }
 
 static BOOL settings_key_is_nicebarlite(NSString *key)
@@ -10573,6 +10577,8 @@ void settings_register_defaults(void)
 
         kSettingsNSBarEnabled: @NO,
         kSettingsNSBarPosition: @(NSBarPositionTopLeft),
+        kSettingsNSBarOffsetX: @0,
+        kSettingsNSBarOffsetY: @0,
 
         kSettingsNiceBarLiteEnabled: @NO,
         kSettingsNiceBarLiteCelsius: @YES,
@@ -17532,6 +17538,10 @@ static NSUInteger settings_tab_index_for_title(UITabBarController *tab, NSString
         @{ @"kind": @"button",
            @"title": @"Choose Position…",
            @"action": @"nsbar-position" },
+        @{ @"kind": @"slider", @"key": kSettingsNSBarOffsetX,
+           @"title": @"X offset", @"min": @(-200), @"max": @200, @"step": @1, @"unit": @"pt", @"default": @0 },
+        @{ @"kind": @"slider", @"key": kSettingsNSBarOffsetY,
+           @"title": @"Y offset", @"min": @(-100), @"max": @200, @"step": @1, @"unit": @"pt", @"default": @0 },
     ];
 }
 
