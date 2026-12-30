@@ -227,7 +227,11 @@ static void nsbar_update_text_color(uint64_t label)
         uint64_t font = nsbar_overlay_font();
         if (r_is_objc_ptr(font)) r_msg2_main(label, "setFont:", font, 0, 0, 0);
     }
+    static int searchAttempts = 0;
     if (!r_is_objc_ptr(statusBar)) {
+        // Searching every tick is hundreds of remote calls and lags the
+        // phone; retry at most a few times, then give up for this run.
+        if (++searchAttempts > 3) return;
         uint64_t UIApplication = r_class("UIApplication");
         if (!r_is_objc_ptr(UIApplication)) return;
         uint64_t app = r_msg2_main(UIApplication, "sharedApplication", 0, 0, 0, 0);
