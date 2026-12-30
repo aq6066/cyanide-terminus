@@ -606,6 +606,7 @@ NSString * const kSettingsNSBarEnabled = @"NSBarEnabled";
 NSString * const kSettingsNSBarPosition = @"NSBarPosition";
 NSString * const kSettingsNSBarOffsetX = @"NSBarOffsetX";
 NSString * const kSettingsNSBarOffsetY = @"NSBarOffsetY";
+NSString * const kSettingsNSBarFontSize = @"NSBarFontSize";
 
 NSString * const kSettingsNiceBarLiteEnabled = @"NiceBarLiteEnabled";
 static NSString * const kSettingsNiceBarLiteCelsius = @"NiceBarLiteCelsius";
@@ -10580,6 +10581,7 @@ void settings_register_defaults(void)
         kSettingsNSBarPosition: @(NSBarPositionTopLeft),
         kSettingsNSBarOffsetX: @0,
         kSettingsNSBarOffsetY: @0,
+        kSettingsNSBarFontSize: @12,
 
         kSettingsNiceBarLiteEnabled: @NO,
         kSettingsNiceBarLiteCelsius: @YES,
@@ -17543,6 +17545,8 @@ static NSUInteger settings_tab_index_for_title(UITabBarController *tab, NSString
            @"title": @"X offset", @"min": @(-200), @"max": @200, @"step": @1, @"unit": @"pt", @"default": @0 },
         @{ @"kind": @"slider", @"key": kSettingsNSBarOffsetY,
            @"title": @"Y offset", @"min": @(-100), @"max": @200, @"step": @1, @"unit": @"pt", @"default": @0 },
+        @{ @"kind": @"slider", @"key": kSettingsNSBarFontSize,
+           @"title": @"Font size", @"min": @8, @"max": @20, @"step": @1, @"unit": @"pt", @"default": @12 },
     ];
 }
 

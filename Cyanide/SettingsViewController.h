@@ -142,6 +142,7 @@ extern NSString * const kSettingsNSBarEnabled;
 extern NSString * const kSettingsNSBarPosition;
 extern NSString * const kSettingsNSBarOffsetX;
 extern NSString * const kSettingsNSBarOffsetY;
+extern NSString * const kSettingsNSBarFontSize;
 
 extern NSString * const kSettingsNiceBarLiteEnabled;
 

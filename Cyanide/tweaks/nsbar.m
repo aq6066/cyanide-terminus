@@ -30,7 +30,7 @@ static const double kNSBarBottomY = 38.0;
 static const double kNSBarDynamicIslandExtraY = 4.0;
 static const double kNSBarTextHPad = 7.0;
 static const double kNSBarMinWidth = 54.0;
-static const double kNSBarNetworkWidth = 104.0;
+static const double kNSBarNetworkWidth = 150.0;
 static const double kNSBarPillBorderAlpha = 0.42;
 
 // Manually flip to true when collecting detailed NSBar timing logs.
@@ -150,10 +150,10 @@ static void read_net_speed_kbps(double *downKB, double *upKB)
 static NSString *format_net_speed(double kbValue)
 {
     if (!isfinite(kbValue) || kbValue < 0.0) kbValue = 0.0;
-    if (kbValue < 999.5) return [NSString stringWithFormat:@"%lldK", (long long)llround(kbValue)];
+    if (kbValue < 999.5) return [NSString stringWithFormat:@"%lldKB/s", (long long)llround(kbValue)];
     double mbValue = kbValue / 1024.0;
-    if (mbValue < 10.0) return [NSString stringWithFormat:@"%.1fM", mbValue];
-    return [NSString stringWithFormat:@"%.0fM", mbValue];
+    if (mbValue < 10.0) return [NSString stringWithFormat:@"%.1fMB/s", mbValue];
+    return [NSString stringWithFormat:@"%.0fMB/s", mbValue];
 }
 
 static NSString *build_nsbar_text(void)
@@ -217,7 +217,14 @@ static void nsbar_update_text_color(uint64_t label)
     // SBWindowSceneStatusBarManager style values are fixed in SpringBoard.
     static uint64_t statusBar = 0;
     static uint64_t lastColor = 0;
+    static double lastFontSize = 0.0;
     if (!r_is_objc_ptr(label)) return;
+    double fontSize = [[NSUserDefaults standardUserDefaults] doubleForKey:@"NSBarFontSize"];
+    if (fontSize >= 8.0 && fontSize <= 20.0 && fontSize != lastFontSize) {
+        lastFontSize = fontSize;
+        uint64_t font = nsbar_overlay_font();
+        if (r_is_objc_ptr(font)) r_msg2_main(label, "setFont:", font, 0, 0, 0);
+    }
     if (!r_is_objc_ptr(statusBar)) {
         uint64_t UIApplication = r_class("UIApplication");
         if (!r_is_objc_ptr(UIApplication)) return;
@@ -326,7 +333,8 @@ static uint64_t nsbar_overlay_font(void)
     uint64_t UIFont = r_class("UIFont");
     if (!r_is_objc_ptr(UIFont)) return 0;
 
-    double size = kNSBarFontPt;
+    double size = [[NSUserDefaults standardUserDefaults] doubleForKey:@"NSBarFontSize"];
+    if (size < 8.0 || size > 20.0) size = kNSBarFontPt;
     double weight = 0.0;
     uint64_t font = r_msg2_main_raw(UIFont, "monospacedDigitSystemFontOfSize:weight:",
                                     &size, sizeof(size),
